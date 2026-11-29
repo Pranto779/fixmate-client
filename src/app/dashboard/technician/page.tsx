@@ -1,5 +1,6 @@
 import React, { Suspense } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import {
   Wrench,
@@ -124,7 +125,7 @@ async function getTechnicianOverviewData() {
   const email = session?.email;
 
   if (!email) {
-    throw new Error("Technician session not found");
+    redirect("/sign-in");
   }
 
   const [serviceData, bookingData] = await Promise.all([
@@ -141,7 +142,7 @@ async function getTechnicianOverviewData() {
       ? (bookingData as Booking[])
       : [],
 
-    technicianName: session?.name || "Technician",
+    technicianName: session.name || "Technician",
     technicianEmail: email,
   };
 }
@@ -347,7 +348,6 @@ function Statistics({
         );
       })}
 
-      {/* Live paid total — client-fetched, same card shell as above */}
       <TotalEarningsCard email={technicianEmail} />
     </div>
   );

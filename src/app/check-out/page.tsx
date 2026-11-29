@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import DashboardShell from "@/app/dashboard/dashboard-component/dashboard-shell";
+import { authHeaders } from "@/allapi";
 
 interface Booking {
   _id: string;
@@ -119,6 +120,7 @@ function PaymentsContent() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...(await authHeaders()),
         },
         body: JSON.stringify({
           bookingId,

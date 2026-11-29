@@ -6,6 +6,9 @@ import {
   CalendarClock,
 } from "lucide-react";
 
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+
 import DashboardShell from "@/app/dashboard/dashboard-component/dashboard-shell";
 import StatCard from "@/app/dashboard/dashboard-component/stat-card";
 import ListCard, {
@@ -13,7 +16,6 @@ import ListCard, {
 } from "@/app/dashboard/dashboard-component/list-card";
 
 import { ServerSession } from "@/serverapi";
-import { connection } from "next/server";
 import { getBookingEmail } from "@/allapi";
 
 interface Booking {
@@ -30,11 +32,34 @@ interface Booking {
   paymentStatus?: string;
 }
 
+// ================= DASHBOARD CONTENT =================
+
 const CustomerDashboardContent = async () => {
   await connection();
 
+  // ================= AUTHENTICATION =================
+
   const user = await ServerSession();
-  const email = user?.email;
+
+  // Guest protection
+  if (!user) {
+    redirect("/sign-in");
+  }
+
+  // Role protection
+  if (user.role !== "customer") {
+    if (user.role === "admin") {
+      redirect("/dashboard/admin");
+    }
+
+    if (user.role === "technician") {
+      redirect("/dashboard/technician");
+    }
+
+    redirect("/sign-in");
+  }
+
+  const email = user.email;
 
   let bookings: Booking[] = [];
 

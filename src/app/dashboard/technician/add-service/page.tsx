@@ -1,10 +1,11 @@
 "use client";
 
-import React, { ChangeEvent, FormEvent, useState } from "react";
+import React, { ChangeEvent, FormEvent, useState, useEffect } from "react";
 import { Wrench, Plus } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
 
 import type { Role } from "@/lib/roles";
+import { dashboardPathFor } from "@/lib/roles";
 import DashboardShell from "../../dashboard-component/dashboard-shell";
 import ImageUpload from "@/components/image-upload";
 
@@ -26,10 +27,43 @@ const AddServiceForm = () => {
   const [isAvailable, setIsAvailable] = useState(true);
   const [imageUrl, setImageUrl] = useState("");
   const [imageUploading, setImageUploading] = useState(false);
-  const router=useRouter()
 
-  const { data: session } = useSession();
+  const router = useRouter();
+
+  const { data: session, isPending } = useSession();
   const user = session?.user;
+
+  // Redirect unauthenticated users
+  useEffect(() => {
+    if (isPending) return;
+
+    if (!session?.user) {
+      router.replace("/sign-in");
+    }
+  }, [isPending, session, router]);
+
+  // Redirect users who are not technicians
+  useEffect(() => {
+    if (isPending) return;
+
+    if (session?.user && session.user.role !== "technician") {
+      router.replace(dashboardPathFor(session.user.role));
+    }
+  }, [isPending, session, router]);
+
+  // Show loading while checking session
+  if (isPending) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-[#243b53]">
+        Loading...
+      </div>
+    );
+  }
+
+  // Do not render the form for unauthorized users
+  if (!user || user.role !== "technician") {
+    return null;
+  }
 
   const handleChange = (
     e: ChangeEvent<
@@ -39,47 +73,47 @@ const AddServiceForm = () => {
     // Handle input changes here
   };
 
-const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-  e.preventDefault();
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
 
-  if (imageUploading) {
-    toast.info("Please wait for the image to finish uploading.");
-    return;
-  }
+    if (imageUploading) {
+      toast.info("Please wait for the image to finish uploading.");
+      return;
+    }
 
-  if (!imageUrl) {
-    toast.error("Please upload a service image.");
-    return;
-  }
+    if (!imageUrl) {
+      toast.error("Please upload a service image.");
+      return;
+    }
 
-  const form = e.currentTarget;
-  const formdata = new FormData(form);
+    const form = e.currentTarget;
+    const formdata = new FormData(form);
 
-  const data = {
-    ...Object.fromEntries(formdata.entries()),
-    image: imageUrl,
-    basePrice: Number(formdata.get("basePrice")),
-    isAvailable,
-    technicianName: user?.name,
-    technicianEmail: user?.email,
-    approvalStatus: "pending",
-    createdAt: new Date(),
+    const data = {
+      ...Object.fromEntries(formdata.entries()),
+      image: imageUrl,
+      basePrice: Number(formdata.get("basePrice")),
+      isAvailable,
+      technicianName: user?.name,
+      technicianEmail: user?.email,
+      approvalStatus: "pending",
+      createdAt: new Date(),
+    };
+
+    const post = await Postservice(data);
+    console.log(post);
+
+    if (post.insertedId) {
+      toast.success("Service added successfully!");
+      form.reset();
+      setImageUrl("");
+      setIsAvailable(true);
+      router.push("/dashboard/technician/my-services");
+    } else {
+      toast.error("Service add failed!");
+    }
   };
 
-  const post = await Postservice(data);
-  console.log(post);
-  
-
-  if (post.insertedId) {
-    toast.success("Service added successfully!");
-    form.reset();
-    setImageUrl("");
-    setIsAvailable(true);
-    router.push('/dashboard/technician/my-services')
-  } else {
-    toast.error("Service add failed!");
-  }
-};
   const inputClass =
     "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-[#243b53] outline-none transition focus:border-[#d28b53] focus:ring-2 focus:ring-[#d28b53]/10";
 
@@ -93,7 +127,6 @@ const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
       subtitle="Create and manage your repair services."
     >
       <div className="mx-auto w-full max-w-3xl rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:p-5">
-
         {/* Header */}
         <div className="mb-4 flex items-center gap-3 border-b border-gray-100 pb-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#f4e7db] text-[#d28b53]">
@@ -112,7 +145,6 @@ const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
 
         <form onSubmit={handleSubmit}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-
             {/* Service Title */}
             <div>
               <label className={labelClass}>Service Title *</label>

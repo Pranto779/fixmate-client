@@ -1,3 +1,5 @@
+import jwt from "jsonwebtoken";
+
 export interface Service {
   _id: string;
   title: string;
@@ -17,6 +19,59 @@ export interface Service {
   hasPendingUpdate?: boolean;
   pendingUpdates?: Partial<Service>;
 }
+// Service Search, Filter and Sort Parameters
+export interface ServiceFilters {
+  search?: string;
+  category?: string;
+  serviceMode?: string;
+  sort?: string;
+}
+
+// ================= JWT AUTH HELPERS =================
+
+async function getAccessToken(): Promise<string> {
+  if (typeof window === "undefined") {
+    const { auth } = await import("@/lib/auth");
+    const { headers } = await import("next/headers");
+
+    const session = await auth.api.getSession({
+      headers: await headers(),
+    });
+
+    const user = session?.user;
+
+    if (!user) throw new Error("No active session");
+
+    return jwt.sign(
+      { id: user.id, email: user.email, role: user.role },
+      process.env.JWT_SECRET as string,
+      { expiresIn: "7d" }
+    );
+  }
+
+  const res = await fetch(
+    `${process.env.NEXT_PUBLIC_BASE_URL}/api/token`,
+    {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+    }
+  );
+
+  if (!res.ok) throw new Error("Failed to get access token");
+
+  const data = await res.json();
+
+  return data.token;
+}
+
+export async function authHeaders(): Promise<Record<string, string>> {
+  const token = await getAccessToken();
+
+  return {
+    Authorization: `Bearer ${token}`,
+  };
+}
 
 // Post Service
 export const Postservice = async (data: object) => {
@@ -26,12 +81,15 @@ export const Postservice = async (data: object) => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...(await authHeaders()),
       },
       body: JSON.stringify(data),
     }
   );
 
-  return res.json();
+  const result = await res.json();
+
+  return result;
 };
 
 // Get Service By Email
@@ -44,10 +102,17 @@ export const getService = async ({
     `${process.env.NEXT_PUBLIC_SERVER_URL}/services/${encodeURIComponent(email)}`,
     {
       cache: "no-store",
+      headers: {
+        ...(await authHeaders()),
+      },
     }
   );
 
   if (!res.ok) {
+    const error = await res.text();
+
+    console.error("Get Service Error:", res.status, error);
+
     throw new Error("Failed to fetch services");
   }
 
@@ -55,13 +120,37 @@ export const getService = async ({
 };
 
 // Get All Services
-export const getallServices = async () => {
-  const res = await fetch(
-    `${process.env.NEXT_PUBLIC_SERVER_URL}/services`,
-    {
-      cache: "no-store",
-    }
-  );
+// Get All Services with Server-side Search, Filter and Sorting
+export const getallServices = async (
+  filters: ServiceFilters = {}
+): Promise<Service[]> => {
+  const params = new URLSearchParams();
+
+  if (filters.search) {
+    params.set("search", filters.search);
+  }
+
+  if (filters.category) {
+    params.set("category", filters.category);
+  }
+
+  if (filters.serviceMode) {
+    params.set("serviceMode", filters.serviceMode);
+  }
+
+  if (filters.sort) {
+    params.set("sort", filters.sort);
+  }
+
+  const queryString = params.toString();
+
+  const url = `${process.env.NEXT_PUBLIC_SERVER_URL}/services${
+    queryString ? `?${queryString}` : ""
+  }`;
+
+  const res = await fetch(url, {
+    cache: "no-store",
+  });
 
   if (!res.ok) {
     throw new Error("Failed to fetch services");
@@ -78,7 +167,8 @@ export const ServiceDatails = async ({ id }: { id: string }) => {
 
   return res.json();
 };
-//customer
+
+// Customer
 export const BookingPost = async ({ data }: { data: object }) => {
   try {
     const res = await fetch(
@@ -87,6 +177,7 @@ export const BookingPost = async ({ data }: { data: object }) => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...(await authHeaders()),
         },
         body: JSON.stringify(data),
       }
@@ -110,12 +201,15 @@ export const BookingPost = async ({ data }: { data: object }) => {
   }
 };
 
-//customer
+// Customer
 export const getBookingEmail = async ({ email }: { email: string }) => {
   const res = await fetch(
     `${process.env.NEXT_PUBLIC_SERVER_URL}/booking/${encodeURIComponent(email)}`,
     {
       cache: "no-store",
+      headers: {
+        ...(await authHeaders()),
+      },
     }
   );
 
@@ -125,7 +219,8 @@ export const getBookingEmail = async ({ email }: { email: string }) => {
 
   return res.json();
 };
-//customer
+
+// Customer
 export const BookingDelete = async ({ id }: { id: string }) => {
   const url = `${process.env.NEXT_PUBLIC_SERVER_URL}/bookingDelete/${id}`;
 
@@ -133,6 +228,9 @@ export const BookingDelete = async ({ id }: { id: string }) => {
 
   const res = await fetch(url, {
     method: "DELETE",
+    headers: {
+      ...(await authHeaders()),
+    },
   });
 
   const text = await res.text();
@@ -147,7 +245,7 @@ export const BookingDelete = async ({ id }: { id: string }) => {
   return text ? JSON.parse(text) : {};
 };
 
-//technician
+// Technician
 export const getTechnicianBookings = async ({
   email,
 }: {
@@ -157,6 +255,9 @@ export const getTechnicianBookings = async ({
     `${process.env.NEXT_PUBLIC_SERVER_URL}/technician-bookings/${encodeURIComponent(email)}`,
     {
       cache: "no-store",
+      headers: {
+        ...(await authHeaders()),
+      },
     }
   );
 
@@ -167,7 +268,7 @@ export const getTechnicianBookings = async ({
   return res.json();
 };
 
-//edit-service
+// Edit Service
 export const UpdateService = async ({
   id,
   data,
@@ -181,6 +282,7 @@ export const UpdateService = async ({
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
+        ...(await authHeaders()),
       },
       body: JSON.stringify(data),
     }
@@ -192,12 +294,16 @@ export const UpdateService = async ({
 
   return await res.json();
 };
-//technician
+
+// Technician
 export const serviceDelete = async ({ id }: { id: string }) => {
   const res = await fetch(
     `${process.env.NEXT_PUBLIC_SERVER_URL}/serviceDelete/${id}`,
     {
       method: "DELETE",
+      headers: {
+        ...(await authHeaders()),
+      },
     }
   );
 
@@ -205,16 +311,27 @@ export const serviceDelete = async ({ id }: { id: string }) => {
 
   if (!res.ok) {
     console.log("Delete API Error:", data);
+
     throw new Error(data.message || "Failed to delete service");
   }
 
   return data;
 };
-export const AllUser=async()=>{
-  const res=await fetch(`${process.env.NEXT_PUBLIC_SERVER_URL}/user`)
-  return res.json()
-}
-//admin
+
+export const AllUser = async () => {
+  const res = await fetch(
+    `${process.env.NEXT_PUBLIC_SERVER_URL}/user`,
+    {
+      headers: {
+        ...(await authHeaders()),
+      },
+    }
+  );
+
+  return res.json();
+};
+
+// Admin
 export const updateUserRole = async ({
   id,
   role,
@@ -228,6 +345,7 @@ export const updateUserRole = async ({
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
+        ...(await authHeaders()),
       },
       body: JSON.stringify({ role }),
     }
@@ -239,23 +357,28 @@ export const updateUserRole = async ({
 
   return res.json();
 };
+
 export const deleteUser = async ({ id }: { id: string }) => {
   const res = await fetch(
     `${process.env.NEXT_PUBLIC_SERVER_URL}/users/${id}`,
     {
       method: "DELETE",
+      headers: {
+        ...(await authHeaders()),
+      },
     }
   );
 
   if (!res.ok) {
     const error = await res.text();
+
     throw new Error(error || "Failed to delete user");
   }
 
   return res.json();
 };
 
-///technician
+// Technician
 export const UpdateBookingStatus = async ({
   id,
   status,
@@ -271,6 +394,7 @@ export const UpdateBookingStatus = async ({
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
+        ...(await authHeaders()),
       },
       body: JSON.stringify({
         ...(status !== undefined && { status }),
@@ -287,13 +411,14 @@ export const UpdateBookingStatus = async ({
 
   return data;
 };
+
 // Update Service Status
 export const UpdateServiceStatus = async ({
   id,
   approvalStatus,
 }: {
   id: string;
- approvalStatus: "pending" | "accepted" | "cancelled";
+  approvalStatus: "pending" | "accepted" | "cancelled";
 }) => {
   const res = await fetch(
     `${process.env.NEXT_PUBLIC_SERVER_URL}/service-status/${id}`,
@@ -301,6 +426,7 @@ export const UpdateServiceStatus = async ({
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
+        ...(await authHeaders()),
       },
       body: JSON.stringify({ approvalStatus }),
     }
@@ -319,12 +445,16 @@ export const UpdateServiceStatus = async ({
 
   return data;
 };
+
 // Get All Bookings (Admin)
 export const getAllBookings = async () => {
   const res = await fetch(
     `${process.env.NEXT_PUBLIC_SERVER_URL}/booking`,
     {
       cache: "no-store",
+      headers: {
+        ...(await authHeaders()),
+      },
     }
   );
 
@@ -334,7 +464,6 @@ export const getAllBookings = async () => {
 
   return res.json();
 };
-// ================= SERVICE RE-APPROVAL API =================
 
 // ================= SERVICE RE-APPROVAL API =================
 
@@ -344,6 +473,9 @@ export const getPendingServiceUpdates = async (): Promise<Service[]> => {
     `${process.env.NEXT_PUBLIC_SERVER_URL}/pending-service-updates`,
     {
       cache: "no-store",
+      headers: {
+        ...(await authHeaders()),
+      },
     }
   );
 
@@ -368,6 +500,7 @@ export const reviewServiceUpdate = async ({
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
+        ...(await authHeaders()),
       },
       body: JSON.stringify({ action }),
     }
