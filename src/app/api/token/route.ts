@@ -4,11 +4,24 @@ import jwt from "jsonwebtoken";
 import { auth } from "@/lib/auth";
 
 // POST /api/token
-// Issues a JWT to the authenticated BetterAuth user.
-// The JWT payload contains id, email, and role (from BetterAuth session).
-// JWT_SECRET is server-only and never exposed to the browser.
 export async function POST() {
+  const responseHeaders = {
+    "Cache-Control": "no-store, no-cache, must-revalidate, private",
+    Pragma: "no-cache",
+  };
+
   try {
+    const secret = process.env.JWT_SECRET;
+
+    if (!secret) {
+      console.error("JWT_SECRET is not configured");
+
+      return NextResponse.json(
+        { message: "Server authentication configuration error" },
+        { status: 500, headers: responseHeaders }
+      );
+    }
+
     const headersList = await headers();
 
     const session = await auth.api.getSession({
@@ -20,7 +33,16 @@ export async function POST() {
     if (!user) {
       return NextResponse.json(
         { message: "Unauthorized. No active session." },
-        { status: 401 }
+        { status: 401, headers: responseHeaders }
+      );
+    }
+
+    const allowedRoles = ["admin", "customer", "technician"];
+
+    if (!user.role || !allowedRoles.includes(user.role)) {
+      return NextResponse.json(
+        { message: "Forbidden. Invalid user role." },
+        { status: 403, headers: responseHeaders }
       );
     }
 
@@ -30,16 +52,23 @@ export async function POST() {
         email: user.email,
         role: user.role,
       },
-      process.env.JWT_SECRET as string,
-      { expiresIn: "7d" }
+      secret,
+      {
+        algorithm: "HS256",
+        expiresIn: "7d",
+      }
     );
 
-    return NextResponse.json({ token });
+    return NextResponse.json(
+      { token },
+      { status: 200, headers: responseHeaders }
+    );
   } catch (error) {
     console.error("Token issuance error:", error);
+
     return NextResponse.json(
       { message: "Failed to issue token" },
-      { status: 500 }
+      { status: 500, headers: responseHeaders }
     );
   }
 }

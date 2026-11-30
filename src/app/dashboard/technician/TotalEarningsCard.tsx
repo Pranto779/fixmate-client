@@ -5,8 +5,7 @@ import { Wallet } from "lucide-react";
 
 import { getTechnicianBookings } from "@/allapi";
 
-// Same tokens as the THEME object in page.tsx (this file is a client
-// component, so the palette is repeated here rather than imported).
+// Same tokens as the THEME object in page.tsx
 const THEME = {
   navy: "#243b53",
   border: "#eee5dc",
@@ -23,7 +22,7 @@ type PaidBooking = {
 type EarningsStatus = "loading" | "error" | "ready";
 
 const formatAmount = (amount: number) =>
-  `৳ ${amount.toLocaleString("en-BD", {
+  `$${amount.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -100,7 +99,7 @@ const TotalEarningsCard = ({ email }: { email: string }) => {
             className="mt-3 text-2xl font-bold"
             style={{ color: status === "error" ? "#a0aec0" : THEME.navy }}
           >
-            {status === "error" ? "৳ —" : formatAmount(total)}
+            {status === "error" ? "$ —" : formatAmount(total)}
           </h3>
 
           {status === "error" && (

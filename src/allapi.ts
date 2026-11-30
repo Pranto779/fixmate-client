@@ -1,4 +1,4 @@
-import jwt from "jsonwebtoken";
+// ================= SERVICE TYPES =================
 
 export interface Service {
   _id: string;
@@ -19,6 +19,7 @@ export interface Service {
   hasPendingUpdate?: boolean;
   pendingUpdates?: Partial<Service>;
 }
+
 // Service Search, Filter and Sort Parameters
 export interface ServiceFilters {
   search?: string;
@@ -30,37 +31,45 @@ export interface ServiceFilters {
 // ================= JWT AUTH HELPERS =================
 
 async function getAccessToken(): Promise<string> {
-  if (typeof window === "undefined") {
-    const { auth } = await import("@/lib/auth");
-    const { headers } = await import("next/headers");
+  const baseURL = process.env.NEXT_PUBLIC_BASE_URL;
 
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-
-    const user = session?.user;
-
-    if (!user) throw new Error("No active session");
-
-    return jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
-      process.env.JWT_SECRET as string,
-      { expiresIn: "7d" }
-    );
+  if (!baseURL) {
+    throw new Error("NEXT_PUBLIC_BASE_URL is not configured");
   }
 
-  const res = await fetch(
-    `${process.env.NEXT_PUBLIC_BASE_URL}/api/token`,
-    {
-      method: "POST",
-      credentials: "include",
-      cache: "no-store",
-    }
-  );
+  let cookie = "";
 
-  if (!res.ok) throw new Error("Failed to get access token");
+  // Server-side: Forward current session cookie
+  if (typeof window === "undefined") {
+    const { headers } = await import("next/headers");
+
+    const headersList = await headers();
+
+    cookie = headersList.get("cookie") || "";
+  }
+
+  const res = await fetch(`${baseURL}/api/token`, {
+    method: "POST",
+    credentials: "include",
+    cache: "no-store",
+    headers: {
+      ...(cookie && { Cookie: cookie }),
+    },
+  });
+
+  if (!res.ok) {
+    if (res.status === 401) {
+      throw new Error("Unauthorized. Please sign in again.");
+    }
+
+    throw new Error("Failed to get access token");
+  }
 
   const data = await res.json();
+
+  if (!data.token || typeof data.token !== "string") {
+    throw new Error("Invalid access token response");
+  }
 
   return data.token;
 }
@@ -72,6 +81,8 @@ export async function authHeaders(): Promise<Record<string, string>> {
     Authorization: `Bearer ${token}`,
   };
 }
+
+// ================= SERVICE API =================
 
 // Post Service
 export const Postservice = async (data: object) => {
@@ -120,7 +131,6 @@ export const getService = async ({
 };
 
 // Get All Services
-// Get All Services with Server-side Search, Filter and Sorting
 export const getallServices = async (
   filters: ServiceFilters = {}
 ): Promise<Service[]> => {
@@ -168,7 +178,9 @@ export const ServiceDatails = async ({ id }: { id: string }) => {
   return res.json();
 };
 
-// Customer
+// ================= CUSTOMER API =================
+
+// Booking
 export const BookingPost = async ({ data }: { data: object }) => {
   try {
     const res = await fetch(
@@ -201,7 +213,7 @@ export const BookingPost = async ({ data }: { data: object }) => {
   }
 };
 
-// Customer
+// Get Customer Bookings
 export const getBookingEmail = async ({ email }: { email: string }) => {
   const res = await fetch(
     `${process.env.NEXT_PUBLIC_SERVER_URL}/booking/${encodeURIComponent(email)}`,
@@ -220,7 +232,7 @@ export const getBookingEmail = async ({ email }: { email: string }) => {
   return res.json();
 };
 
-// Customer
+// Delete Booking
 export const BookingDelete = async ({ id }: { id: string }) => {
   const url = `${process.env.NEXT_PUBLIC_SERVER_URL}/bookingDelete/${id}`;
 
@@ -245,7 +257,9 @@ export const BookingDelete = async ({ id }: { id: string }) => {
   return text ? JSON.parse(text) : {};
 };
 
-// Technician
+// ================= TECHNICIAN API =================
+
+// Get Technician Bookings
 export const getTechnicianBookings = async ({
   email,
 }: {
@@ -295,7 +309,7 @@ export const UpdateService = async ({
   return await res.json();
 };
 
-// Technician
+// Delete Service
 export const serviceDelete = async ({ id }: { id: string }) => {
   const res = await fetch(
     `${process.env.NEXT_PUBLIC_SERVER_URL}/serviceDelete/${id}`,
@@ -318,6 +332,8 @@ export const serviceDelete = async ({ id }: { id: string }) => {
   return data;
 };
 
+// ================= ADMIN USER API =================
+
 export const AllUser = async () => {
   const res = await fetch(
     `${process.env.NEXT_PUBLIC_SERVER_URL}/user`,
@@ -331,7 +347,7 @@ export const AllUser = async () => {
   return res.json();
 };
 
-// Admin
+// Update User Role
 export const updateUserRole = async ({
   id,
   role,
@@ -358,6 +374,7 @@ export const updateUserRole = async ({
   return res.json();
 };
 
+// Delete User
 export const deleteUser = async ({ id }: { id: string }) => {
   const res = await fetch(
     `${process.env.NEXT_PUBLIC_SERVER_URL}/users/${id}`,
@@ -378,7 +395,9 @@ export const deleteUser = async ({ id }: { id: string }) => {
   return res.json();
 };
 
-// Technician
+// ================= BOOKING STATUS API =================
+
+// Update Booking Status
 export const UpdateBookingStatus = async ({
   id,
   status,
