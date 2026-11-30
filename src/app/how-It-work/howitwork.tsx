@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import Link from "next/link";
 
 import {
@@ -95,11 +95,12 @@ const slides = [
   },
 ];
 export default function HowitWorks() {
-  const plugin = React.useRef(
-    Autoplay({
+  const plugin = useMemo(
+  ()=> Autoplay({
       delay: 7000,
       stopOnInteraction: false,
-    })
+    }),
+  []
   );
 
   const steps = [
@@ -171,7 +172,7 @@ export default function HowitWorks() {
 </div>
       <section className="bg-[#30251e]">
         <Carousel
-          plugins={[plugin.current]}
+          plugins={[plugin]}
           opts={{
             loop: true,
             duration: 35,

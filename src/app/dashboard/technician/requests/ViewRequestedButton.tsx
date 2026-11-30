@@ -20,7 +20,6 @@ import {
 
 import { UpdateBookingStatus } from "@/allapi";
 import { toast } from "sonner";
-
 interface Booking {
   _id: string;
   serviceId?: string;
@@ -52,6 +51,7 @@ interface Booking {
 
   finalAmount?: number;
   paymentStatus?: "unpaid" | "paid";
+
 }
 
 interface Props {

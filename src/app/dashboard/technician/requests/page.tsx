@@ -14,16 +14,36 @@ import ViewRequestedButton from "./ViewRequestedButton";
 interface Booking {
   _id: string;
   serviceId?: string;
-  image?: string;
-  title?: string;
+  serviceImage?: string;
+  serviceTitle?: string;
   category?: string;
+  title?:string;
+  image?:string;
+  basePrice?: number;
+
+  technicianName?: string;
+  technicianEmail?: string;
+
   customerName?: string;
   customerEmail?: string;
-  technicianEmail?: string;
-  location?: string;
-  status?: string;
+  customerPhone?: string;
+
+  address?: string;
   preferredDate?: string;
-  preferredTime?: string;
+  problemDescription?: string;
+
+  status?:
+    | "pending"
+    | "requested"
+    | "accepted"
+    | "rejected"
+    | "in-progress"
+    | "completed"
+    | "cancelled";
+
+  finalAmount?: number;
+  paymentStatus?: "unpaid" | "paid";
+
 }
 
 interface ServiceGroup {
@@ -72,8 +92,8 @@ async function RequestsContent() {
     if (!serviceMap.has(serviceId)) {
       serviceMap.set(serviceId, {
         serviceId,
-        title: booking.title || "Untitled Service",
-        image: booking.image,
+        title: booking?.title || "Untitled Service",
+        image: booking?.image,
         category: booking.category,
         applications: [],
       });
