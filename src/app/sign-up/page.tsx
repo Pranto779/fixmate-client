@@ -13,7 +13,7 @@ import {
   CheckCircle2,
   ShieldCheck,
 } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
+import { authClient, signIn } from "@/lib/auth-client";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import ImageUpload from "@/components/image-upload";
@@ -285,6 +285,11 @@ const SignupPage = () => {
 
             {/* Google Login Button */}
             <button
+            onClick={() =>
+    signIn.social({
+      provider: "google",
+      callbackURL: "/",
+    })}
               type="button"
               className="group flex w-full items-center justify-center gap-3 rounded-xl border border-stone-200 bg-white py-3.5 text-sm font-bold text-[#243b53] shadow-sm transition-all duration-300 hover:border-[#d28b53]/50 hover:bg-[#faf9f6] hover:shadow-md"
             >
