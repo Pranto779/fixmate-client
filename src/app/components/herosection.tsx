@@ -80,7 +80,7 @@ const Hero = () => {
             </Link>
 
             <Link
-              href="/about"
+              href="/How-It-work"
               className="flex items-center gap-2 rounded-xl border border-stone-300 bg-white/90 px-5 py-3.5 text-sm font-bold text-[#243b53] transition hover:border-[#d28b53] hover:text-[#d28b53] md:px-7 md:py-4"
             >
               How It Works
